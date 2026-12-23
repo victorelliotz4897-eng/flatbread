@@ -17,23 +17,42 @@ function formatPlaceLine(place) {
   return place?.name || "";
 }
 
-function renderChronologicalPreview(ranked) {
-  if (!Array.isArray(ranked) || ranked.length === 0) {
-    return null;
-  }
+function RankingList({ ranked = [], placedId }) {
+  const placedRow = useRef(null);
+  const position = placedId ? ranked.findIndex((place) => place.id === placedId) : -1;
+
+  useEffect(() => {
+    if (!placedRow.current) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    placedRow.current.scrollIntoView({
+      block: "center",
+      behavior: reducedMotion ? "instant" : "smooth"
+    });
+  }, [placedId]);
 
   return (
-    <div className={styles.leaderboard} aria-label="Current ranking preview">
-      <p className={styles.lead}>Current ranking order</p>
-      <div className={styles.scoreboardWrap}>
+    <>
+      <div role="status" aria-atomic="true">
+        {position >= 0 && (
+          <p className={styles.placement}>
+            {ranked[position].name} landed at <strong>#{position + 1}</strong>
+          </p>
+        )}
+      </div>
+      <div className={styles.scoreboardWrap} role="list" aria-label="Place ranking">
         {ranked.map((place, index) => (
-          <article key={place?.id || `rank-${index}`} className={styles.scoreRow}>
+          <article
+            key={place.id}
+            ref={index === position ? placedRow : null}
+            className={index === position ? styles.placedRow : styles.scoreRow}
+            role="listitem"
+          >
             <span className={styles.rankPill}>#{index + 1}</span>
             <span className={styles.scoreName}>{formatPlaceLine(place)}</span>
           </article>
         ))}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -104,8 +123,11 @@ export default function RankingsPage() {
 
   const choose = (direction) => {
     if (!selectedUserId) return;
+    setCurrentHint("");
     const next = submitRankingChoice(selectedUserId, direction);
-    setSnapshot(next);
+    const currentId = snapshot.currentPlace.id;
+    const landed = next.ranked?.some((place) => place.id === currentId);
+    setSnapshot(landed ? { ...next, placedId: currentId } : next);
   };
 
   const reverseLastDecision = () => {
@@ -258,6 +280,9 @@ export default function RankingsPage() {
                     />
                   </div>
                   <p className={styles.currentPlace}>{formatPlaceLine(snapshot.currentPlace)}</p>
+                  {snapshot.placedId && currentHint && (
+                    <p className={styles.placeHintText}>{currentHint}</p>
+                  )}
                   <div className={styles.decisionRow}>
                     <button
                       type="button"
@@ -282,7 +307,10 @@ export default function RankingsPage() {
                   >
                     Reverse prior decision
                   </button>
-                  {renderChronologicalPreview(snapshot.ranked)}
+                  <div className={styles.leaderboard} aria-label="Current ranking preview">
+                    <p className={styles.lead}>Current ranking order</p>
+                    <RankingList ranked={snapshot.ranked} placedId={snapshot.placedId} />
+                  </div>
                   <button
                     type="button"
                     className={styles.textButton}
@@ -290,7 +318,7 @@ export default function RankingsPage() {
                   >
                     Back to prior rankings
                   </button>
-                  {currentHint ? (
+                  {currentHint && !snapshot.placedId ? (
                     <div
                       className={styles.placeHintBackdrop}
                       onClick={() => setCurrentHint("")}
@@ -346,20 +374,7 @@ export default function RankingsPage() {
                   ) : null}
                   <h2>{snapshot.userName}</h2>
                   <p className={styles.lead}>RETRO LEADERBOARD</p>
-                  <div className={styles.scoreboardWrap} role="list" aria-label="Place ranking">
-                    {Array.isArray(snapshot.ranked)
-                      ? snapshot.ranked.map((place, index) => (
-                        <article
-                          key={`${place?.id || index}`}
-                          className={styles.scoreRow}
-                          role="listitem"
-                        >
-                          <span className={styles.rankPill}>#{index + 1}</span>
-                          <span className={styles.scoreName}>{formatPlaceLine(place)}</span>
-                        </article>
-                        ))
-                      : null}
-                  </div>
+                  <RankingList ranked={snapshot.ranked} placedId={snapshot.placedId} />
                   <div className={styles.footerButtons}>
                     <button
                       type="button"

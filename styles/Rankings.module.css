@@ -440,3 +440,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+.placement {
+  margin: 0.5rem 0;
+  color: #8a2b1a;
+  text-align: center;
+  font-weight: 700;
+}
+
+.placedRow {
+  composes: scoreRow;
+  background: #ffe398;
+  box-shadow: inset 0 0 0 2px #8a2b1a;
+  font-weight: 700;
+}
